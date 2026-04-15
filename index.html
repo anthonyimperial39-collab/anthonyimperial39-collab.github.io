@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureLost - Smart Lost & Found</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .image-container { max-height: 300px; overflow: hidden; }
+        .image-container img { transition: transform 0.3s ease; }
+        .image-container:hover img { transform: scale(1.05); }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .pulse-verified { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.7); } 70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-search-location text-3xl text-blue-600"></i>
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                        SecureLost
+                    </h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="ðŸ” Search items, locations..." 
+                               class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent w-80">
+                        <div class="absolute left-3 top-2.5 text-gray-400">
+                            <i class="fas fa-search"></i>
+                        </div>
+                    </div>
+                    <button id="togglePostModal" class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700 transition-all duration-200">
+                        <i class="fas fa-plus mr-2"></i>Post Item
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Filters -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="bg-white rounded-2xl shadow-xl p-6 mb-8 fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <select id="categoryFilter" class="p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                    <option>All Categories</option>
+                    <option>Electronics</option>
+                    <option>Documents</option>
+                    <option>Clothing</option>
+                    <option>Jewelry</option>
+                    <option>Keys</option>
+                    <option>Other</option>
+                </select>
+                <select id="statusFilter" class="p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                    <option>All Status</option>
+                    <option>Found</option>
+                    <option>Lost</option>
+                    <option>Pending Verification</option>
+                </select>
+                <input type="date" id="dateFilter" class="p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                <div class="flex space-x-2">
+                    <button id="clearFilters" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 p-3 rounded-xl transition-colors">
+                        <i class="fas fa-times mr-2"></i>Clear
+                    </button>
+                    <button id="sortNewest" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl transition-colors">
+                        <i class="fas fa-clock mr-2"></i>Newest
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-green-400 to-green-500 text-white p-6 rounded-2xl shadow-xl">
+                <div class="flex items-center">
+                    <div class="p-3 bg-white/20 rounded-xl">
+                        <i class="fas fa-check-circle text-2xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm opacity-90">Resolved Today</p>
+                        <p class="text-3xl font-bold" id="resolvedCount">12</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-blue-400 to-blue-500 text-white p-6 rounded-2xl shadow-xl">
+                <div class="flex items-center">
+                    <div class="p-3 bg-white/20 rounded-xl">
+                        <i class="fas fa-users text-2xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm opacity-90">Active Users</p>
+                        <p class="text-3xl font-bold" id="activeUsers">1,247</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-purple-400 to-purple-500 text-white p-6 rounded-2xl shadow-xl">
+                <div class="flex items-center">
+                    <div class="p-3 bg-white/20 rounded-xl">
+                        <i class="fas fa-map-marker-alt text-2xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm opacity-90">Posts Today</p>
+                        <p class="text-3xl font-bold" id="postsToday">45</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-orange-400 to-orange-500 text-white p-6 rounded-2xl shadow-xl">
+                <div class="flex items-center">
+                    <div class="p-3 bg-white/20 rounded-xl">
+                        <i class="fas fa-shield-alt text-2xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm opacity-90">Verified Posts</p>
+                        <p class="text-3xl font-bold pulse-verified" id="verifiedPosts">89%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Posts Grid -->
+        <div id="postsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <!-- Posts will be dynamically loaded here -->
+        </div>
+    </div>
+
+    <!-- Post Modal -->
+    <div id="postModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-8 border-b border-gray-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                        <i class="fas fa-plus mr-3"></i>Post New Item
+                    </h2>
+                    <button id="closeModal" class="text-gray-400 hover:text-gray-600 text-2xl">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                
+                <!-- Security Verification -->
+                <div class="bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-2xl p-6 mb-8">
+                    <h3 class="font-semibold text-yellow-800 mb-3 flex items-center">
+                        <i class="fas fa-shield-alt mr-2"></i>Security Check
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                        <label class="flex items-center space-x-2">
+                            <input type="checkbox" id="proofRequired" checked class="rounded border-yellow-300">
+                            <span class="text-yellow-800">Upload proof (photo/receipt)</span>
+                        </label>
+                        <label class="flex items-center space-x-2">
+                            <input type="checkbox" id="phoneVerification" checked class="rounded border-yellow-300">
+                            <span class="text-yellow-800">Phone verification</span>
+                        </label>
+                        <label class="flex items-center space-x-2">
+                            <input type="checkbox" id="locationConfirm" checked class="rounded border-yellow-300">
+                            <span class="text-yellow-800">GPS location</span>
+                        </label>
+                    </div>
+                </div>
+
+                <form id="postForm" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Item Name *</label>
+                        <input type="text" id="itemName" required maxlength="100" 
+                               class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                               placeholder="e.g., Black iPhone 14 Pro">
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Category *</label>
+                            <select id="itemCategory" required class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                                <option value="">Select Category</option>
+                                <option value="Electronics">ðŸ“± Electronics</option>
+                                <option value="Documents">ðŸ“„ Documents</option>
+                                <option value="Clothing">ðŸ‘• Clothing</option>
+                                <option value="Jewelry">ðŸ’Ž Jewelry</option>
+                                <option value="Keys">ðŸ”‘ Keys</option>
+                                <option value="Other">ðŸ“¦ Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Status *</label>
+                            <select id="itemStatus" required class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                                <option value="Lost">ðŸ” Lost</option>
+                                <option value="Found">âœ… Found</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Location * (Auto-detected)</label>
+                        <div class="flex items-center space-x-3 p-4 border border-dashed border-gray-300 rounded-xl bg-gray-50">
+                            <i class="fas fa-map-marker-alt text-2xl text-blue-500"></i>
+                            <div id="currentLocation" class="flex-1">
+                                <span class="text-gray-500">Detecting location...</span>
+                            </div>
+                            <button type="button" id="getLocation" class="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors">
+                                ðŸ“ Get Location
+                            </button>
+                        </div>
+                        <input type="hidden" id="latitude" name="latitude">
+                        <input type="hidden" id="longitude" name="longitude">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Description *</label>
+                        <textarea id="description" required rows="4" maxlength="1000"
+                                class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-vertical"
+                                placeholder="Detailed description, distinguishing features, when/where lost..."></textarea>
+                        <p class="text-xs text-gray-500 mt-1">Max 1000 characters</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Upload High Quality Photos * (Max 5, Min 1080p recommended)</label>
+                        <div id="imagePreview" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-4"></div>
+                        <input type="file" id="images" accept="image/*" multiple max="5" class="mt-3">
+                        <p class="text-xs text-gray-500 mt-2 flex items-center">
+                            <i class="fas fa-info-circle mr-1"></i>
+                            AI will analyze images for authenticity. Low quality images may be rejected.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Contact Phone (Hidden until verified)</label>
+                            <input type="tel" id="phone" required class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Reward (Optional)</label>
+                            <input type="number" id="reward" min="0" step="0.01" class="w-full p-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="flex space-x-4 pt-6">
+                        <button type="submit" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-4 px-8 rounded-2xl font-semibold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                            <i class="fas fa-paper-plane mr-2"></i>
+                            Post & Verify
+                        </button>
+                        <button type="button" id="previewPost" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-4 px-8 rounded-2xl font-semibold transition-all duration-200">
+                            ðŸ‘ï¸ Preview
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <!-- Dynamic content -->
+        </div>
+    </div>
+
+    <script>
+        // Sample data with security features
+        const samplePosts = [
+            {
+                id: 1,
+                title: "Black iPhone 14 Pro Max",
+                category: "Electronics",
+                status: "Lost",
+                location: "Central Park, NYC",
+                lat: 40.785091, lng: -73.968285,
+                description: "Lost yesterday near Bethesda Fountain. Black case with clear screen protector. Case number: ABC123...",
+                images: ["https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800"],
+                date: "2024-01-15",
+                verified: true,
+                verificationScore: 95,
+                userVerified: true,
+                views: 1247,
+                reports: 0,
+                phone: "+1-555-0123",
+                reward: 200,
+                isActive: true
+            },
+            {
+                id: 2,
+                title: "Passport & Driver's License",
+                category: "Documents",
+                status: "Found",
+                location: "Grand Central Terminal",
+                lat: 40.752726, lng: -73.977229,
+                description: "Found in lost property area. Blue passport cover, NY driver's license. Contact to claim.",
+                images: ["https://images.unsplash.com/photo-1571171638497-3323dd96d1d4?w=800"],
+                date: "2024-01-14",
+                verified: true,
+                verificationScore: 98,
+                userVerified: true,
+                views: 856,
+                reports: 0,
+                phone: "+1-555-0456",
+                reward: 0,
+                isActive: true
+            }
+        ];
+
+        let posts = [...samplePosts];
+        let currentSort = 'newest';
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            loadPosts();
+            initEventListeners();
+            updateStats();
+            getUserLocation();
+        });
+
+        function initEventListeners() {
+            // Modal controls
+            document.getElementById('togglePostModal').onclick = () => toggleModal('postModal');
+            document.getElementById('closeModal').onclick = () => toggleModal('postModal');
+            document.getElementById('postModal').onclick = (e) => { if(e.target.id === 'postModal') toggleModal('postModal'); };
+
+            // Form handling
+            document.getElementById('postForm').onsubmit = handlePostSubmit;
+            document.getElementById('images').onchange = handleImageUpload;
+            document.getElementById('getLocation').onclick = getUserLocation;
+
+            // Filters
+            document.getElementById('searchInput').oninput = debounce(handleSearch, 300);
+            document.getElementById('categoryFilter').onchange = applyFilters;
+            document.getElementById('statusFilter').onchange = applyFilters;
+            document.getElementById('dateFilter').onchange = applyFilters;
+            document.getElementById('clearFilters').onclick = clearFilters;
+            document.getElementById('sortNewest').onclick = () => sortPosts('newest');
+            document.getElementById('previewPost').onclick = previewPost;
+
+            // Global click handlers
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('.post-card')) {
+                    const postId = parseInt(e.target.closest('.post-card').dataset.id);
+                    showPostDetail(postId);
+                }
+                if (e.target.closest('.report-btn')) {
+                    reportPost(parseInt(e.target.closest('.report-btn').dataset.postid));
+                }
+                if (e.target.closest('.contact-btn')) {
+                    contactOwner(parseInt(e.target.closest('.contact-btn').dataset.postid));
+                }
+            });
+        }
+
+        // Security & Anti-spam Functions
+        function validatePostData(formData) {
+            const errors = [];
+            
+            // Fake post detection
+            if (formData.description.length < 20) {
+                errors.push('Description too short - suspicious');
+            }
+            if (formData.images.length === 0) {
+                errors.push('At least one photo required');
+            }
+            
+            // Image quality check (simulated)
+            const lowQualityImages = formData.images.filter(img => img.width < 800 || img.height < 600);
+      if (lowQualityImages.length > 0) {
+                errors.push('Low quality images detected');
+            }
+            
+            // Spam detection (simulated)
+            const spamKeywords = ['free', 'win', 'click', 'urgent sale'];
+            if (spamKeywords.some(keyword => formData.description.toLowerCase().includes(keyword))) {
+                errors.push('Spam content detected');
+            }
+            
+            return errors;
+        }
+
+        async function aiVerifyPost(formData) {
+            // Simulated AI verification
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    const score = Math.random() * 30 + 70; // 70-100 score
+                    resolve({
+                        verified: score > 85,
+                        score: Math.round(score),
+                        issues: score < 85 ? ['Image quality', 'Description detail'] : []
+                    });
+                }, 2000);
+            });
+        }
+
+        // Location Services
+        function getUserLocation() {
+            if (!navigator.geolocation) {
+                document.getElementById('currentLocation').innerHTML = '<span class="text-red-500">Geolocation not supported</span>';
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    const { latitude, longitude } = position.coords;
+                    document.getElementById('latitude').value = latitude;
+                    document.getElementById('longitude').value = longitude;
+                    
+                    // Reverse geocode (simulated)
+                    document.getElementById('currentLocation').innerHTML = `
+                        <span class="font-medium text-gray-900"> Detected:</span>
+                        <span class="text-sm text-gray-600 block">${latitude.toFixed(4)}, ${longitude.toFixed(4)}</span>
+                    `;
+                },
+                () => {
+                    document.getElementById('currentLocation').innerHTML = '<span class="text-orange-500">Location access denied</span>';
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+            );
+        }
+
+        // Image Upload & Preview
+        function handleImageUpload(e) {
+            const files = Array.from(e.target.files);
+            const preview = document.getElementById('imagePreview');
+            preview.innerHTML = '';
+
+            files.slice(0, 5).forEach((file, index) => {
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.className = 'w-full h-24 object-cover rounded-xl cursor-pointer hover:opacity-90 transition-opacity';
+                        img.onclick = () => previewImage(e.target.result);
+                        preview.appendChild(img);
+
+                        // Simulate image analysis
+                        img.title = `AI Score: ${Math.round(Math.random() * 20 + 80)}%`;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        function previewImage(src) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="max-w-4xl max-h-[90vh] overflow-auto">
+                    <img src="${src}" class="max-w-full max-h-full rounded-2xl shadow-2xl">
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            class="absolute top-6 right-6 text-white text-3xl hover:text-gray-300">&times;</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Form Submission
+        async function handlePostSubmit(e) {
+            e.preventDefault();
+            
+            const formData = {
+                title: document.getElementById('itemName').value,
+                category: document.getElementById('itemCategory').value,
+                status: document.getElementById('itemStatus').value,
+                location: document.getElementById('currentLocation').textContent,
+                lat: document.getElementById('latitude').value,
+                lng: document.getElementById('longitude').value,
+                description: document.getElementById('description').value,
+                phone: document.getElementById('phone').value,
+                reward: parseFloat(document.getElementById('reward').value) || 0,
+                images: Array.from(document.getElementById('images').files)
+            };
+
+            // Validation
+            const errors = validatePostData(formData);
+            if (errors.length > 0) {
+                alert('Validation failed:\n' + errors.join('\n'));
+                return;
+            }
+
+            // Show verification progress
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Verifying...';
+            submitBtn.disabled = true;
+
+            // AI Verification
+            const verification = await aiVerifyPost(formData);
+            
+            // Create post
+            const newPost = {
+                id: Date.now(),
+                ...formData,
+                date: new Date().toISOString().split('T')[0],
+                verified: verification.verified,
+                verificationScore: verification.score,
+                userVerified: true,
+                views: 0,
+                reports: 0,
+                isActive: true
+            };
+
+            posts.unshift(newPost);
+            loadPosts();
+            toggleModal('postModal');
+            updateStats();
+
+            // Reset form
+            e.target.reset();
+            document.getElementById('imagePreview').innerHTML = '';
+            document.getElementById('currentLocation').innerHTML = '<span class="text-gray-500">Detecting location...</span>';
+
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+
+            // Show success message
+            showNotification(' Post submitted successfully! ' + 
+                (verification.verified ? 'Verified ' : `Pending verification (${verification.score}%)`), 
+                verification.verified ? 'success' : 'warning');
+        }
+
+        function previewPost() {
+            const postData = {
+                title: document.getElementById('itemName').value,
+                category: document.getElementById('itemCategory').value,
+                status: document.getElementById('itemStatus').value,
+                description: document.getElementById('description').value
+            };
+            console.log('Post Preview:', postData); // In production, show preview modal
+            showNotification(' Post preview in console (feature coming soon!)', 'info');
+        }
+
+        // Post Rendering
+        function loadPosts(filteredPosts = posts) {
+            const container = document.getElementById('postsContainer');
+            container.innerHTML = '';
+
+            filteredPosts.slice(0, 12).forEach(post => {
+                const postCard = createPostCard(post);
+                container.appendChild(postCard);
+            });
+
+            // Lazy load more
+            if (filteredPosts.length > 12) {
+                const loadMore = document.createElement('div');
+                loadMore.className = 'col-span-full text-center py-12';
+                loadMore.innerHTML = `
+                    <button class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-4 rounded-2xl font-semibold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                        <i class="fas fa-arrow-down mr-2"></i>Load More (${filteredPosts.length - 12} posts)
+                    </button>
+                `;
+                container.appendChild(loadMore);
+            }
+        }
+
+        function createPostCard(post) {
+            const div = document.createElement('div');
+            div.className = 'post-card bg-white rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-300 overflow-hidden fade-in group cursor-pointer border-2 ' + 
+                           (post.verified ? 'border-green-200 hover:border-green-300' : 'border-yellow-200 hover:border-yellow-300');
+            div.dataset.id = post.id;
+
+            const verificationBadge = post.verified ? 
+                '<div class="absolute top-4 right-4 bg-green-500 text-white px-3 py-1 rounded-full text-xs font-bold pulse-verified"><i class="fas fa-check mr-1"></i>Verified</div>' :
+                '<div class="absolute top-4 right-4 bg-yellow-500 text-white px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-clock mr-1"></i>Pending</div>';
+
+            const statusBadge = post.status === 'Found' ? 
+                '<span class="absolute top-4 left-4 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold"> FOUND</span>' :
+                '<span class="absolute top-4 left-4 bg-red-100 text-red-800 px-3 py-1 rounded-full text-xs font-semibold"> LOST</span>';
+
+            div.innerHTML = `
+                <div class="relative overflow-hidden h-48 image-container">
+                    ${statusBadge}
+                    ${verificationBadge}
+                    <img src="${post.images[0] || 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800'}" 
+                         class="w-full h-full object-cover" alt="${post.title}">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
+                </div>
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-bold text-xl text-gray-900 line-clamp-2 group-hover:text-blue-600 transition-colors">${post.title}</h3>
+                        <div class="text-2xl ${post.status === 'Found' ? 'text-green-500' : 'text-red-500'}">
+                            ${post.status === 'Found' ? '' : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center text-sm text-gray-500 mb-4">
+                        <i class="fas fa-map-marker-alt mr-1"></i>
+                        <span>${post.location}</span>
+                    </div>
+                    <p class="text-gray-600 text-sm line-clamp-3 mb-4">${post.description}</p>
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-4">
+                        <span><i class="fas fa-eye mr-1"></i>${post.views.toLocaleString()} views</span>
+                        <span><i class="fas fa-calendar mr-1"></i>${new Date(post.date).toLocaleDateString()}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        ${post.reward > 0 ? `<span class="text-lg font-bold text-green-600">$${post.reward} reward</span>` : ''}
+                        <div class="flex space-x-2">
+                            <button class="contact-btn p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-xl transition-all duration-200" data-postid="${post.id}" title="Contact Owner">
+                                <i class="fas fa-message text-lg"></i>
+                            </button>
+                            <button class="report-btn p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all duration-200" data-postid="${post.id}" title="Report">
+                                <i class="fas fa-flag text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return div;
+        }
+
+        // Search & Filters
+        function handleSearch(e) {
+            const query = e.target.value.toLowerCase();
+            const filtered = posts.filter(post => 
+                post.title.toLowerCase().includes(query) ||
+                post.description.toLowerCase().includes(query) ||
+                post.category.toLowerCase().includes(query) ||
+                post.location.toLowerCase().includes(query)
+            );
+            loadPosts(filtered);
+        }
+
+        function applyFilters() {
+            let filtered = [...posts];
+            
+            const category = document.getElementById('categoryFilter').value;
+            if (category !== 'All Categories') {
+                filtered = filtered.filter(p => p.category === category);
+            }
+            
+            const status = document.getElementById('statusFilter').value;
+            if (status !== 'All Status') {
+                filtered = filtered.filter(p => p.status === status);
+            }
+            
+            const date = document.getElementById('dateFilter').value;
+            if (date) {
+                filtered = filtered.filter(p => p.date === date);
+            }
+            
+            loadPosts(filtered);
+        }
+
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('categoryFilter').value = 'All Categories';
+            document.getElementById('statusFilter').value = 'All Status';
+            document.getElementById('dateFilter').value = '';
+            loadPosts();
+        }
+
+        function sortPosts(type) {
+            currentSort = type;
+            if (type === 'newest') {
+                posts.sort((a, b) => new Date(b.date) - new Date(a.date));
+            }
+            loadPosts();
+        }
+
+        // Modals
+        function toggleModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.toggle('hidden');
+        }
+
+        function showPostDetail(postId) {
+            const post = posts.find(p => p.id === postId);
+            if (!post) return;
+
+            const modal = document.getElementById('detailModal');
+            modal.querySelector('div').innerHTML = `
+                <div class="p-8">
+                    <div class="flex justify-between items-start mb-8">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-900">${post.title}</h2>
+                            <div class="flex items-center space-x-4 mt-2">
+                                <span class="px-4 py-2 bg-blue-100 text-blue-800 rounded-full text-sm font-semibold">${post.category}</span>
+                                <span class="px-4 py-2 ${post.status === 'Found' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'} rounded-full text-sm font-semibold">${post.status}</span>
+                            </div>
+                        </div>
+                        <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 text-3xl">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <div class="space-y-4">
+                            <img src="${post.images[0]}" class="w-full h-96 object-cover rounded-2xl shadow-xl" alt="${post.title}">
+                            ${post.images.slice(1).map(img => `<img src="${img}" class="w-full h-48 object-cover rounded-xl shadow-lg cursor-pointer hover:scale-105 transition-transform" onclick="previewImage('${img}')">`).join('')}
+                        </div>
+                        <div>
+                            <div class="bg-gray-50 p-6 rounded-2xl mb-6">
+                                <h3 class="font-semibold text-lg mb-3 flex items-center"><i class="fas fa-map-marker-alt mr-2 text-blue-500"></i>Location</h3>
+                                <p class="text-gray-700">${post.location}</p>
+                                ${post.verified ? `<div class="mt-4 p-3 bg-green-50 border border-green-200 rounded-xl">
+                                    <div class="flex items-center text-green-800">
+                                        <i class="fas fa-shield-check mr-2"></i>
+                                        <span>Verified Post (${post.verificationScore}% confidence)</span>
+                                    </div>
+                                </div>` : ''}
+                            </div>
+                            <div class="space-y-4">
+                                <h3 class="font-semibold text-lg flex items-center"><i class="fas fa-info-circle mr-2 text-blue-500"></i>Details</h3>
+                                <p class="text-gray-700 whitespace-pre-wrap">${post.description}</p>
+                                ${post.reward > 0 ? `<div class="bg-green-50 p-4 rounded-xl border border-green-200">
+                                    <h4 class="font-semibold text-green-800 mb-2">Reward Offered</h4>
+                                    <p class="text-2xl font-bold text-green-600">$${post.reward}</p>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-4 pt-6 border-t border-gray-100">
+                        <button class="contact-btn flex-1 bg-gradient-to-r from-green-600 to-green-700 text-white py-4 px-8 rounded-2xl font-semibold hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-1" data-postid="${post.id}">
+                            <i class="fas fa-message mr-2"></i>Contact Owner
+                        </button>
+                        <button class="report-btn flex-1 bg-gradient-to-r from-red-500 to-green-600 text-white py-4 px-8 rounded-2xl font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-1" data-postid="${post.id}">
+                                                        <i class="fas fa-flag mr-2"></i>Report Post
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        // Interaction Safety
+        function contactOwner(postId) {
+            const post = posts.find(p => p.id === postId);
+            if (!post.userVerified) {
+                showNotification(' Owner verification required before contact', 'warning');
+                return;
+            }
+            
+            // Safe contact (masked phone)
+            const maskedPhone = post.phone.replace(/(\d{3})(\d{3})(\d{4})/, '$1-***-$3');
+            if (confirm(`Contact ${post.title} owner?\nPhone: ${maskedPhone}\n\nReveal full number?`)) {
+                navigator.clipboard.writeText(post.phone);
+                showNotification(' Phone number copied to clipboard!', 'success');
+            }
+        }
+
+        function reportPost(postId) {
+            const reason = prompt('Report reason:\n1. Fake post\n2. Spam\n3. Inappropriate\n4. Other');
+            if (reason) {
+                const post = posts.find(p => p.id === postId);
+                post.reports++;
+                if (post.reports >= 3) {
+                    post.isActive = false;
+                    showNotification(' Post auto-removed due to multiple reports', 'warning');
+                }
+                loadPosts();
+                showNotification(` Report submitted (${post.reports}/3)`, 'success');
+            }
+        }
+
+        // Utilities
+        function debounce(func,wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+            notification.className = `fixed top-20 right-4 ${bgColor} text-white px-6 py-4 rounded-2xl shadow-2xl transform translate-x-full transition-transform duration-300 z-50 max-w-sm`;
+            notification.innerHTML = `
+                <div>${message}</div>
+            `;
+            document.body.appendChild(notification);
+
+            setTimeout(() => notification.classList.remove('translate-x-full'), 100);
+            setTimeout(() => {
+                notification.classList.add('translate-x-full');
+                setTimeout(() => notification.remove(), 300);
+            }, 4000);
+        }
+
+        function updateStats() {
+            const verifiedCount = posts.filter(p => p.verified).length;
+            const totalCount = posts.length;
+            document.getElementById('verifiedPosts').textContent = `${Math.round((verifiedCount/totalCount)*100)}%`;
+            document.getElementById('resolvedCount').textContent = posts.filter(p => p.status === 'Found').length;
+            document.getElementById('postsToday').textContent = posts.filter(p => p.date === new Date().toISOString().split('T')[0]).length;
+        }
+
+        // Auto-archive old posts (30 days)
+        function archiveOldPosts() {
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            posts = posts.filter(post => new Date(post.date) > thirtyDaysAgo || post.status === 'Found');
+        }
+
+        // Simulate real-time activity
+        setInterval(() => {
+            const activeUsers = 800 + Math.floor(Math.random() * 600);
+            document.getElementById('activeUsers').textContent = activeUsers.toLocaleString();
+        }, 10000);
+
+        // Initial cleanup
+        archiveOldPosts();
+    </script>
+</body>
+</html>
+                        
